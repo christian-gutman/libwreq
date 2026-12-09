@@ -1,6 +1,6 @@
 #include "core_req_file.h"
 
-BOOL WDownloadToFile(
+BOOL  WDownloadToFile(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType, const char *szSaveFilePath,
@@ -126,7 +126,7 @@ BOOL WDownloadToFile(
     return bDownloadSuccess;
 }
 
-BOOL WRequestToFile(
+BOOL  WRequestToFile(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType, const char *szBoundary,
@@ -310,7 +310,7 @@ BOOL WRequestToFile(
  
 typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
 
-BOOL WRequestToStream(
+BOOL  WRequestToStream(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType,

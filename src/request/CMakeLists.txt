@@ -5,11 +5,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
- 
-if(NOT MSVC)
-    message(FATAL_ERROR "libstrenc requiere arquitectura Win y compilador MSVC.")
+
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    add_compile_options(/Gz)
+else()
+    message(FATAL_ERROR "la libreria requiere arquitectura Win y compilador MSVC.")
 endif()
- 
+
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(PLATFORM_DIR "x32")
 else()
@@ -111,7 +113,7 @@ set_target_properties(libwreq PROPERTIES
 ) 
 
 target_compile_definitions(libwreq PRIVATE
-    WIN32 _WINDOWS _USRDLL UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS TARGET_OS_WIN32 WIN32_LEAN_AND_MEAN _WINSOCK_DEPRECATED_NO_WARNINGS
+    WIN32 _WINDOWS _USRDLL CORE_BUILD_DLL UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS TARGET_OS_WIN32 WIN32_LEAN_AND_MEAN _WINSOCK_DEPRECATED_NO_WARNINGS
 ) 
 
 

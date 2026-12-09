@@ -40,7 +40,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
     return TRUE;
 }
 
-WUrl WParseUrl(const char *szUrl)
+WUrl  WParseUrl(const char *szUrl)
 {
     WUrl out = {0};
     out.isValid = FALSE;
@@ -200,7 +200,7 @@ static void CALLBACK WInternalNetworkCallback(
     }
 }
 
-HINTERNET WConnect(
+HINTERNET  WConnect(
     const char *szAgent,
     const char *szHost,
     INTERNET_PORT port,
@@ -280,7 +280,7 @@ HINTERNET WConnect(
     return hConnect;
 }
 
-BOOL WDisconnect(HINTERNET *phHandle)
+BOOL  WDisconnect(HINTERNET *phHandle)
 {
     BOOL result = FALSE;
     if (phHandle && *phHandle)
@@ -329,7 +329,7 @@ BOOL WDisconnect(HINTERNET *phHandle)
     return result;
 }
 
-BOOL WCloseRequest(HINTERNET *phRequest)
+BOOL  WCloseRequest(HINTERNET *phRequest)
 {
     if (!phRequest || !*phRequest)
         return FALSE;
@@ -343,7 +343,7 @@ BOOL WCloseRequest(HINTERNET *phRequest)
     return result;
 }
 
-BOOL WRequest(
+BOOL  WRequest(
     HINTERNET hConnect,
     const char *szVerb,
     const char *szPath,

@@ -8,14 +8,14 @@ extern "C"
 {
 #endif
  
-CORE_API BOOL WDownloadToFile(
+CORE_API BOOL  WDownloadToFile(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType, const char *szSaveFilePath,
     DWORD *pStatusCode);
 
   
-CORE_API BOOL WRequestToFile(
+CORE_API BOOL  WRequestToFile(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType, const char *szBoundary,
@@ -24,7 +24,7 @@ CORE_API BOOL WRequestToFile(
    
 typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
  
-CORE_API BOOL WRequestToStream(
+CORE_API BOOL  WRequestToStream(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,
     const char *szHeaders, const char *szContentType,

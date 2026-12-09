@@ -1,6 +1,6 @@
 #include "core_rest.h"
 
-BOOL WRestRequest(
+BOOL  WRestRequest(
     HINTERNET hConnect, const char *szVerb, const char *szPath, const char *szHeaders,
     const char *szContentType, const char *szBoundary, const char *szTextBody, const char *szFilePath, // <- AGREGADO szFilePath
     char **ppOutResponseBuffer, DWORD *pStatusCode)
@@ -31,7 +31,7 @@ BOOL WRestRequest(
     return bResult;
 }
 
-BOOL WRestMultipartPost(
+BOOL  WRestMultipartPost(
     HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szBoundary,
     const char *szFilePath, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
@@ -45,31 +45,31 @@ BOOL WRestMultipartPost(
         pStatusCode);
 }
 
-BOOL WRestGet(HINTERNET hConnect, const char *szPath, const char *szHeaders, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestGet(HINTERNET hConnect, const char *szPath, const char *szHeaders, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "GET", szPath, szHeaders, "application/json", NULL, NULL, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestPost(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestPost(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "POST", szPath, szHeaders, "application/json", NULL, szTextBody, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestPut(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestPut(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "PUT", szPath, szHeaders, "application/json", NULL, szTextBody, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestPatch(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestPatch(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szTextBody, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "PATCH", szPath, szHeaders, "application/json", NULL, szTextBody, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestDelete(HINTERNET hConnect, const char *szPath, const char *szHeaders, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestDelete(HINTERNET hConnect, const char *szPath, const char *szHeaders, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "DELETE", szPath, szHeaders, "application/json", NULL, NULL, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestOptions(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szParams, char **ppOutResponseBuffer, DWORD *pStatusCode)
+BOOL  WRestOptions(HINTERNET hConnect, const char *szPath, const char *szHeaders, const char *szParams, char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
     return WRestRequest(hConnect, "OPTIONS", szPath, szHeaders, "application/json", NULL, szParams, NULL, ppOutResponseBuffer, pStatusCode);
 }
-BOOL WRestFormPost(
+BOOL  WRestFormPost(
     HINTERNET hConnect, const char *szPath, const char *szToken, const char *szTextBody,
     char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
@@ -90,7 +90,7 @@ BOOL WRestFormPost(
         pStatusCode);
 }
 
-BOOL WRestFormPut(
+BOOL  WRestFormPut(
     HINTERNET hConnect, const char *szPath, const char *szToken, const char *szTextBody,
     char **ppOutResponseBuffer, DWORD *pStatusCode)
 {
@@ -112,7 +112,7 @@ BOOL WRestFormPut(
         pStatusCode);
 }
 
-BOOL WRestFormPatch(
+BOOL  WRestFormPatch(
     HINTERNET hConnect, const char *szPath, const char *szToken, const char *szTextBody,
     char **ppOutResponseBuffer, DWORD *pStatusCode)
 {

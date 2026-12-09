@@ -289,26 +289,26 @@ extern "C"
         BOOL isValid;
     } WUrl;
 
-    CORE_API WUrl WParseUrl(const char *szUrl);
+    CORE_API WUrl  WParseUrl(const char *szUrl);
 
-    CORE_API HINTERNET WConnect(
+    CORE_API HINTERNET  WConnect(
         const char *wAgent,
         const char *wHost,
         INTERNET_PORT port,
         const char *wProxyUrl);
 
 
-    CORE_API BOOL WDisconnect(HINTERNET *phHandle);
+  //  CORE_API BOOL  WDisconnect(HINTERNET *phHandle);
 
     
-    CORE_API BOOL WRequest(
+    CORE_API BOOL  WRequest(
         HINTERNET hConnect, const char *wVerb, const char *wPath, int tlsVersion, BOOL isSecure,
         BOOL bIgnoreSslErrors, const char *wClientCertSubject,
         const char *headers, const char *contentType, const char *boundary,
         const char *textBody, const char *filePath,
         char **ppOutResponseBuffer, HINTERNET *phOutRequest, DWORD *pStatusCode);
 
-    CORE_API BOOL WCloseRequest(HINTERNET *pHandleRequest);
+    CORE_API BOOL  WCloseRequest(HINTERNET *pHandleRequest);
 
 #ifdef __cplusplus
 }
