@@ -23,30 +23,24 @@ extern "C"
 
 #define MAX_GLOBAL_CONNECTIONS 1024
 
-    // 1. REGISTRO GLOBAL Y CANDADO CON GUARDA ATÓMICA
     static HINTERNET g_active_connections[MAX_GLOBAL_CONNECTIONS] = {NULL};
     static CRITICAL_SECTION g_registry_lock;
-    static volatile LONG g_lock_initialized = 0; // Guarda atómica para evitar el error 183
+    static volatile LONG g_lock_initialized = 0; // prevenir error 183
 
     CORE_API BOOL WDisconnect(HINTERNET *phHandle);
-    // extern BOOL WDisconnect(HINTERNET *phHandle);
 
-    // Función interna thread-safe que asegura una ÚNICA inicialización en la historia del proceso
     static void InitRegistryLockIfNeeded(void)
     {
-        // InterlockedCompareExchange es una instrucción directa del procesador (atómica).
-        // Si g_lock_initialized es 0, lo cambia a 1 y devuelve 0. Solo un hilo ganará esta carrera.
         if (InterlockedCompareExchange(&g_lock_initialized, 1, 0) == 0)
         {
             InitializeCriticalSection(&g_registry_lock);
         }
     }
 
-    // Función auxiliar interna para registrar un handle (Se llama adentro de WConnect)
     static void RegisterHandleForAutoCleanup(HINTERNET h)
     {
-        InitRegistryLockIfNeeded(); // Nos aseguramos de que el candado exista de forma segura
-
+        InitRegistryLockIfNeeded(); 
+        
         EnterCriticalSection(&g_registry_lock);
         for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
         {
@@ -59,10 +53,8 @@ extern "C"
         LeaveCriticalSection(&g_registry_lock);
     }
 
-    // Función auxiliar interna para des-registrar un handle (Se llama adentro de WDisconnect)
     static void UnregisterHandleFromAutoCleanup(HINTERNET h)
     {
-        // Si el candado nunca se inicializó, significa que no hay nada registrado
         if (InterlockedOr(&g_lock_initialized, 0) == 0)
             return;
 
@@ -78,8 +70,6 @@ extern "C"
         LeaveCriticalSection(&g_registry_lock);
     }
 
-    // PURGA AUTOMÁTICA DE EMERGENCIA EXTERNALIZADA
-    // Esta función la podés exportar o llamar al cerrar tu sistema principal
     static void WGlobalCleanup(void)
     {
         if (InterlockedCompareExchange(&g_lock_initialized, 2, 1) == 1)
@@ -90,7 +80,6 @@ extern "C"
                 if (g_active_connections[i] != NULL)
                 {
                    // HINTERNET hToClean = g_active_connections[i];
-                    // Ejecutamos tu desconexión original pasándole la dirección de la copia
                     //WDisconnect(&hToClean);
                     WDisconnect(&g_active_connections[i]);
                 }
@@ -99,10 +88,9 @@ extern "C"
             DeleteCriticalSection(&g_registry_lock);
         }
     }
-    // Función auxiliar interna para actualizar el array desde el Callback (100% Auto-inicializada)
+
     static void UpdateHandleInAutoCleanup(HINTERNET hOld, HINTERNET hNew)
     {
-        // Si por una anomalía extrema el candado no existe, lo creamos en el acto de forma atómica
         InitRegistryLockIfNeeded();
 
         EnterCriticalSection(&g_registry_lock);
@@ -110,69 +98,13 @@ extern "C"
         {
             if (g_active_connections[i] == hOld)
             {
-                g_active_connections[i] = hNew; // Intercambio seguro en el array global
+                g_active_connections[i] = hNew; 
                 break;
             }
         }
         LeaveCriticalSection(&g_registry_lock);
     }
-    /*
-        #define MAX_GLOBAL_CONNECTIONS 1024
 
-        static HINTERNET g_active_connections[MAX_GLOBAL_CONNECTIONS] = {NULL};
-        static CRITICAL_SECTION g_registry_lock;
-        static BOOL g_registry_initialized = TRUE;
-
-        static void RegisterHandleForAutoCleanup(HINTERNET h)
-        {
-            if (!g_registry_initialized)
-            {
-                InitializeCriticalSection(&g_registry_lock);
-                g_registry_initialized = TRUE;
-            }
-
-            EnterCriticalSection(&g_registry_lock);
-            for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
-            {
-                if (g_active_connections[i] == NULL)
-                {
-                    g_active_connections[i] = h;
-                    break;
-                }
-            }
-            LeaveCriticalSection(&g_registry_lock);
-        }
-
-        static void UnregisterHandleFromAutoCleanup(HINTERNET h)
-        {
-            if (!g_registry_initialized)
-                return;
-
-            EnterCriticalSection(&g_registry_lock);
-            for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
-            {
-                if (g_active_connections[i] == h)
-                {
-                    g_active_connections[i] = NULL;
-                    break;
-                }
-            }
-            LeaveCriticalSection(&g_registry_lock);
-        }
-        static void UpdateHandleInAutoCleanup(HINTERNET hOld, HINTERNET hNew)
-        {
-            EnterCriticalSection(&g_registry_lock);
-            for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
-            {
-                if (g_active_connections[i] == hOld)
-                {
-                    g_active_connections[i] = hNew; // Reemplazo directo en O(N) bajo el candado
-                    break;
-                }
-            }
-            LeaveCriticalSection(&g_registry_lock);
-        }
-    */
     static __forceinline void HandleToStrLog(
         HINTERNET *pHandle,
         BOOL bSuccess,
@@ -189,7 +121,7 @@ extern "C"
                     dwErr);
 
         wchar_t wLogPath[MAX_PATH];
-        if (GetPathInLibraryFolder(wLogPath, MAX_PATH, L"vfputils.log"))
+        if (GetPathInLibraryFolder(wLogPath, MAX_PATH, L"libwreq.log"))
         {
             wchar_t *wLogMessage = StrAutoToUnicode(szLogBuffer, (int)strlen(szLogBuffer), NULL);
             if (wLogMessage)
@@ -199,6 +131,7 @@ extern "C"
             }
         }
     }
+
     static __forceinline DWORD TlsProtocol(int tlsVersion)
     {
         DWORD dwProtocols = 0;
@@ -244,6 +177,7 @@ extern "C"
                 return FALSE;
             }
         }
+
         if (szClientCertSubject && szClientCertSubject[0] != '\0')
         {
 
@@ -291,7 +225,7 @@ extern "C"
             return NULL;
 
         DWORD dwSize = 0;
-        // 1. Convertimos el nombre de la cabecera de UTF-8 a Unicode para Windows
+  
         wchar_t *wHeaderParam = (szHeaderName && szHeaderName[0] != '\0') ? StrAutoToUnicode(szHeaderName, -1, NULL) : NULL;
         DWORD dwQueryFlags = wHeaderParam ? WINHTTP_QUERY_CUSTOM : WINHTTP_QUERY_RAW_HEADERS_CRLF;
 
@@ -318,6 +252,7 @@ extern "C"
         }
         return NULL;
     }
+  
     static __forceinline void GetMimeTypeFromExtension(const char *szFileName, char *szOutMime, DWORD dwOutSize)
     {
         strcpy_s(szOutMime, dwOutSize, "application/octet-stream");

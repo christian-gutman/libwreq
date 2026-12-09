@@ -14,9 +14,8 @@ BOOL WRestRequest(
     const char *actualHeaders = (szHeaders && szHeaders[0] != '\0') ? szHeaders : "Accept: application/json\r\n";
     const char *actualContentType = (szContentType && szContentType[0] != '\0') ? szContentType : "application/json";
     const char *actualTextBody = (szTextBody && szTextBody[0] != '\0') ? szTextBody : NULL;
-    const char *actualFilePath = (szFilePath && szFilePath[0] != '\0') ? szFilePath : NULL; // <- Nueva validación
+    const char *actualFilePath = (szFilePath && szFilePath[0] != '\0') ? szFilePath : NULL; 
 
-    // CORRECCIÓN: Ahora pasamos actualFilePath en la posición número 12, justo después de actualTextBody
     BOOL bResult = WRequest(
         hConnect, szVerb, szPath, 5, // TLS 1.2/1.3
         TRUE, FALSE, NULL,
@@ -40,8 +39,8 @@ BOOL WRestMultipartPost(
         hConnect, "POST", szPath, szHeaders,
         "multipart/form-data",
         szBoundary,
-        NULL,       // szTextBody va en NULL porque no mandamos texto json
-        szFilePath, // szFilePath va aquí para que WRestRequest lo reciba y lo mande a CreateFileA
+        NULL,       // szTextBody 
+        szFilePath, // szFilePath 
         ppOutResponseBuffer,
         pStatusCode);
 }
@@ -84,9 +83,9 @@ BOOL WRestFormPost(
     return WRestRequest(
         hConnect, "POST", szPath, szHeaders,
         "application/x-www-form-urlencoded",
-        NULL,       // szBoundary (No aplica a formularios web)
-        szTextBody, // Cuerpo de texto del formulario codificado
-        NULL,       // szFilePath (No aplica, se pasa NULL)
+        NULL,       // szBoundary 
+        szTextBody, // szTextBody 
+        NULL,       // szFilePath
         ppOutResponseBuffer,
         pStatusCode);
 }

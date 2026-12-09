@@ -1,25 +1,15 @@
 #include "core_request.h"
 
-/*
-// ============================================================================
-// EL GANCHO AUTÓNOMO DEL SISTEMA OPERATIVO (DllMain para DLL y FLL)
-// ============================================================================
 BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
-    // Silenciamos parámetros nativos que no usamos para evitar warnings C4100
+
     UNREFERENCED_PARAMETER(hinstDLL);
     UNREFERENCED_PARAMETER(lpvReserved);
 
-    // Evento nativo: El proceso principal se está cerrando o descargando la librería de la RAM
     if (fdwReason == DLL_PROCESS_DETACH) {
         
-        // Verificamos de forma atómica si la librería fue utilizada alguna vez.
-        // Si g_lock_initialized vale 1 (inicializada), cambiamos el estado a 2 (apagado).
-        // Esto blinda el cierre y asegura que la purga se ejecute UNA sola vez.
         if (InterlockedCompareExchange(&g_lock_initialized, 2, 1) == 1) {
             
-            // Forzamos un log directo a tu archivo para verificar que Windows entró acá
-            // (Podés usar tu HandleToStrLog pasándole NULL o un indicador de sistema)
-            printf("[🧹 DLL_PROCESS_DETACH] La aplicación se cerró. Iniciando purga automática de handles...\n");
+            HandleToStrLog(NULL, true, "[DLL_PROCESS_DETACH] - WDisconnect - Purge Automatic Handles");
 
             EnterCriticalSection(&g_registry_lock);
             
@@ -28,8 +18,6 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
                 if (g_active_connections[i] != NULL) {
                     HINTERNET hToClean = g_active_connections[i];
                     
-                    // LLAMADA EXCLUSIVA: Ejecuta tu WDisconnect original que frena hilos,
-                    // libera el malloc de la RAM y cierra los sockets de Microsoft
                     BOOL bClean = WDisconnect(&hToClean);
                     if (bClean) {
                         auto_cleaned_count++;
@@ -39,16 +27,19 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
             
             LeaveCriticalSection(&g_registry_lock);
             
-            // Destrucción final física del candado de la lista global
             DeleteCriticalSection(&g_registry_lock);
             
-            printf("[✨ AUTO-CLEAN SUCCESS] Se liberaron de la RAM %d conexiones huérfanas de forma autónoma.\n", auto_cleaned_count);
+            const char *msg = "[AUTO-CLEAN SUCCESS] - Clean Ram & Handle - %d ";
+            char buff[100];  
+            int wbuff = snprintf(buff, sizeof(buff), "%s%d", buff, auto_cleaned_count);
+            HandleToStrLog(NULL, true,buff);
+
         }
     }
     
-    return TRUE; // Indicar a Windows que el evento se procesó con éxito
+    return TRUE;
 }
- */
+
 WUrl WParseUrl(const char *szUrl)
 {
     WUrl out = {0};
@@ -114,11 +105,11 @@ static DWORD WINAPI WInternalHeartbeatThread(LPVOID lpParam)
         return 1;
 
     DWORD elapsed = 0;
-    DWORD interval_ms = 180000; // Dispara un OPTIONS cada 3 minutos
-
+    DWORD interval_ms = 180000;
+    
     while (ctx->is_running)
     {
-        Sleep(1000); // Revisa cada 1 segundo si debe apagarse
+        Sleep(1000); 
         elapsed += 1000;
 
         if (elapsed >= interval_ms)
@@ -152,62 +143,7 @@ static DWORD WINAPI WInternalHeartbeatThread(LPVOID lpParam)
     }
     return 0;
 }
-/*
-static void CALLBACK WInternalNetworkCallback(
-    HINTERNET hInternet,
-    DWORD_PTR dwContext,
-    DWORD dwInternetStatus,
-    LPVOID lpvStatusInformation,
-    DWORD dwStatusInformationLength)
-{
-    UNREFERENCED_PARAMETER(hInternet);
-    UNREFERENCED_PARAMETER(lpvStatusInformation);
-    UNREFERENCED_PARAMETER(dwStatusInformationLength);
 
-    WInternalConnectionContext *ctx = (WInternalConnectionContext *)dwContext;
-
-    if (!ctx)
-        return;
-
-    if (!ctx->is_running)
-        return;
-
-    if (dwInternetStatus == WINHTTP_CALLBACK_STATUS_CONNECTION_CLOSED)
-    {
-        HandleToStrLog(&ctx->hSession, (ctx->hSession != NULL), " Socket Closed Repair New Thread Callback");
-        EnterCriticalSection(&ctx->lock);
-        if (!ctx->is_running)
-        {
-            LeaveCriticalSection(&ctx->lock);
-            return;
-        }
-
-        if (ctx->hConnect)
-        {
-            BOOL bClose = WinHttpCloseHandle(ctx->hConnect);
-            HandleToStrLog(&ctx->hConnect, bClose, " Old hConnect Close - InternalNetworkCallback");
-            ctx->hConnect = NULL;
-        }
-
-        HINTERNET hNewConnect = WinHttpConnect(ctx->hSession, ctx->wHost, ctx->port, 0);
-        if (hNewConnect)
-        {
-            ctx->hConnect = hNewConnect;
-            HandleToStrLog(&hNewConnect, TRUE, " New hConnect - New Thread Callback Success ");
-        }
-        else
-        {
-            DWORD err = GetLastError();
-            char errorMsgBuffer[128];
-            snprintf(errorMsgBuffer, sizeof(errorMsgBuffer),
-                     " hSession - New hConnect - New Thread Callback FAILED | Windows Error Code: %lu",
-                     err);
-
-            HandleToStrLog(&ctx->hSession, FALSE, errorMsgBuffer);
-        }
-        LeaveCriticalSection(&ctx->lock);
-    }
-}*/
 static void CALLBACK WInternalNetworkCallback(
     HINTERNET hInternet,
     DWORD_PTR dwContext,
@@ -358,7 +294,7 @@ BOOL WDisconnect(HINTERNET *phHandle)
         HandleToStrLog(&hSessionParent, bQuerySuccess, "WDisconnect - Querying Parent hSession");
 
         HINTERNET hConnectToClose = *phHandle;
-        // ====================================================================
+
         WInternalConnectionContext *ctx = NULL;
         DWORD dwContextLen = sizeof(WInternalConnectionContext *);
         if (WinHttpQueryOption(hConnectToClose, WINHTTP_OPTION_CONTEXT_VALUE, &ctx, &dwContextLen) && ctx)
@@ -375,7 +311,6 @@ BOOL WDisconnect(HINTERNET *phHandle)
             SetLastError(ERROR_SUCCESS);
             HandleToStrLog(&hConnectToClose, TRUE, "WDisconnect - OnChange - Internal Context Memory Freed");
         }
-        // ====================================================================
 
         result = WinHttpCloseHandle(*phHandle);
         HandleToStrLog(&hConnectToClose, result, "WDisconnect - Close hConnect");
@@ -387,8 +322,6 @@ BOOL WDisconnect(HINTERNET *phHandle)
             BOOL bSessionResult = WinHttpCloseHandle(hSessionParent);
             HandleToStrLog(&hSessionParent, bSessionResult, "WDisconnect - Close hSession");
 
-            // Si el cierre del hConnect fue exitoso pero el del hSession falló,
-            // actualizamos el resultado global para que refleje el estatus real.
             if (result)
                 result = bSessionResult;
         }
@@ -510,52 +443,7 @@ BOOL WRequest(
     }
 
     BOOL bSend = FALSE;
-    /*
-    if (szFilePath && szFilePath[0] != '\0')
-    {
-        HANDLE hFile = CreateFileA(szFilePath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (hFile != INVALID_HANDLE_VALUE)
-        {
-            DWORD fileSize = GetFileSize(hFile, NULL);
-            BOOL isMultipart = (szBoundary && szBoundary[0] != '\0');
-            char szStartBoundary[2048] = {0};
-            char szEndBoundary[512] = {0};
-            int startLen = 0, endLen = 0;
 
-            if (isMultipart)
-            {
-                startLen = _snprintf_s(szStartBoundary, sizeof(szStartBoundary), _TRUNCATE,
-                                       "--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"archivo\"\r\nContent-Type: application/octet-stream\r\n\r\n", szBoundary);
-                endLen = _snprintf_s(szEndBoundary, sizeof(szEndBoundary), _TRUNCATE, "\r\n--%s--\r\n", szBoundary);
-            }
-
-            DWORD totalPayloadSize = (DWORD)(startLen + fileSize + endLen);
-            bSend = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, totalPayloadSize, 0);
-
-            if (bSend)
-            {
-                DWORD written = 0;
-                if (isMultipart && startLen > 0)
-                    WinHttpWriteData(hRequest, szStartBoundary, (DWORD)startLen, &written);
-
-                BYTE chunk[8192];
-                DWORD read = 0;
-                while (bSend && ReadFile(hFile, chunk, sizeof(chunk), &read, NULL) && read > 0)
-                {
-                    bSend = WinHttpWriteData(hRequest, chunk, read, &written);
-                }
-
-                if (bSend && isMultipart && endLen > 0)
-                    WinHttpWriteData(hRequest, szEndBoundary, (DWORD)endLen, &written);
-            }
-            CloseHandle(hFile);
-        }
-    }
-    else
-    {
-        DWORD bodyLenBytes = (szTextBody && szTextBody[0] != '\0') ? (DWORD)strlen(szTextBody) : 0;
-        bSend = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, (LPVOID)szTextBody, bodyLenBytes, bodyLenBytes, 0);
-    }*/
     if (szFilePath && szFilePath[0] != '\0')
     {
         HANDLE hFile = CreateFileA(szFilePath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);

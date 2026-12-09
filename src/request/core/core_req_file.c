@@ -66,7 +66,6 @@ BOOL WDownloadToFile(
     DWORD dwSize = sizeof(*pStatusCode);
     WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, pStatusCode, &dwSize, WINHTTP_NO_HEADER_INDEX);
 
-    // CORRECCIÓN PROTECCIÓN: Si el servidor responde un error (ej: 400, 404, 500), NO creamos el archivo en disco
     if (*pStatusCode != 200 && *pStatusCode != 201)
     {
         WinHttpCloseHandle(hRequest);
@@ -205,7 +204,6 @@ BOOL WRequestToFile(
 
             if (isMultipart)
             {
-                // CORRECCIÓN CRÍTICA: Nombre y tipo MIME dinámicos para Mercado Libre
                 const char *szFileName = strrchr(szInputFilePath, '\\');
                 if (szFileName)
                     szFileName++;
@@ -309,8 +307,7 @@ BOOL WRequestToFile(
     WinHttpCloseHandle(hRequest);
     return bDownloadSuccess;
 }
-
-// Definición del prototipo para el callback de progreso compatible
+ 
 typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
 
 BOOL WRequestToStream(
@@ -362,8 +359,7 @@ BOOL WRequestToStream(
             free(wBufCT);
         }
     }
-
-    // Envío de datos (POST/PUT) desde memoria si existen
+ 
     BOOL bSend = FALSE;
     if (szPostData && dwPostDataLen > 0) {
         bSend = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, (LPVOID)szPostData, dwPostDataLen, dwPostDataLen, 0);
@@ -378,8 +374,7 @@ BOOL WRequestToStream(
 
     DWORD dwSize = sizeof(*pStatusCode);
     WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, pStatusCode, &dwSize, WINHTTP_NO_HEADER_INDEX);
-
-    // Verificar el tipo de contenido retornado
+ 
     wchar_t contentType[128] = {0};
     dwSize = sizeof(contentType);
     WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_HEADER_NAME_BY_INDEX, contentType, &dwSize, WINHTTP_NO_HEADER_INDEX);
@@ -388,7 +383,7 @@ BOOL WRequestToStream(
     BOOL bDownloadSuccess = FALSE;
 
     if (*pStatusCode == 200 && wSaveFilePath && !bIsXmlOrText) {
-        // --- FLUJO A: Descarga binaria directa a Archivo (ZIP) ---
+ 
         ULONGLONG totalBytes = 0;
         wchar_t contentLengthHeader[64] = {0};
         DWORD dwCLSize = sizeof(contentLengthHeader);
@@ -433,7 +428,7 @@ BOOL WRequestToStream(
             }
         }
     } else {
-        // --- FLUJO B: Volcado a Memoria (Errores XML o respuestas de control) ---
+ 
         char *errorBuffer = NULL;
         DWORD totalBytesRead = 0;
         DWORD dwSizeChunk = 0, dwRead = 0;
