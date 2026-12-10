@@ -127,25 +127,27 @@ internamente. Para HTTP simple o control fino, usar `WRequest` con
 
 Verificado compilando y ejecutando la librería:
 
-- **Convención de llamada: `__stdcall` con nombres planos.** Las cabeceras y las
-  definiciones declaran `CORE_API <tipo> CORE_CALL <nombre>` y `request.def`
-  exporta los 19 nombres sin decorar, así que FoxPro (`DECLARE`) y .NET
-  (`DllImport`) los encuentran tal cual. Forma que compila en MSVC:
+- **Convención de llamada: `__stdcall` con nombres planos.** El build aplica
+  `/Gz` (stdcall por defecto) en las opciones del compilador y `CORE_BUILD_DLL`
+  para que `CORE_API` sea `__declspec(dllexport)`; `request.def` exporta los 19
+  nombres sin decorar. Así FoxPro (`DECLARE`) y .NET (`DllImport`) los
+  encuentran tal cual, sin alias ni decorados.
 
-  ```c
-  CORE_API BOOL CORE_CALL WConnect(...);   /* cabecera  */
-  BOOL   CORE_CALL WConnect(...) { ... }   /* definición */
-  ```
-
-  Trampas verificadas:
-  - **No** usar `CORE_EXPORT` como prefijo (`__declspec(dllexport) __stdcall
-    BOOL WConnect(...)`): MSVC da **error C2059**.
-  - `CORE_CALL` debe ir **en las cabeceras y en las definiciones** de los `.c`
-    (si no: **C2373**).
-  - El typedef `FnProgressCallback` está **duplicado** en `core_req_file.h` y
-    `core_req_file.c`: si se cambia su convención, hay que hacerlo en los dos.
-  - Con la sección `EXPORTS` vacía, la DLL exportaría nombres **decorados**
-    (`_WConnect@16`); con el `request.def` actual salen planos.
+  Trampas verificadas (por si alguien toca esta parte):
+  - **No** usar `CORE_EXPORT` como prefijo (`CORE_EXPORT BOOL WConnect(...)`):
+    expande a `__declspec(dllexport) __stdcall BOOL ...` y MSVC da
+    **error C2059**. Si se escribe a mano, el orden válido es
+    `CORE_API BOOL CORE_CALL WConnect(...)`.
+  - Si se declara `CORE_CALL` a mano, debe ir **en las cabeceras y en las
+    definiciones** de los `.c` (si no: **C2373**). Con `/Gz` no hace falta
+    tocar ninguna declaración.
+  - El typedef `FnProgressCallback` está **duplicado** (`core_req_file.h` y
+    `core_req_file.c`): con `/Gz` ya queda `__stdcall` en los dos sin cambios.
+  - Con la sección `EXPORTS` vacía en `request.def` saldrían nombres
+    **decorados** (`_WConnect@16`); con la lista actual salen planos.
+  - Con `/Gz`, lo que **no** está en el `.def` se exporta decorado (`_StrLeft@8`,
+    `_FreeBufferC@4`, …): por eso `FreeBufferC` está en la lista — es la
+    función que consumen los ejemplos para liberar la memoria de la DLL.
 - **Arquitectura**: la DLL es de 32 bits; el proceso que la carga debe ser x86.
 - **Codificación**: verb/path/headers/body se interpretan como **UTF-8**;
   host/agente se auto-detectan (aceptan ANSI o UTF-8). Las respuestas se

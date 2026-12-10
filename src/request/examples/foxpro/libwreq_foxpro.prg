@@ -46,10 +46,14 @@ DECLARE INTEGER WRequestToFile IN libwreq.dll ;
     STRING, STRING, STRING, INTEGER @
 DECLARE INTEGER WRequestToStream IN libwreq.dll ;
     INTEGER, STRING, STRING, INTEGER, INTEGER, INTEGER, STRING, STRING, STRING, ;
-    INTEGER, INTEGER, INTEGER, INTEGER @, INTEGER, INTEGER @, INTEGER, INTEGER
-    && Nota: el parametro 12 (wSaveFilePath) es wchar_t* (UTF-16) en C. Desde
-    && DECLARE no se puede pasar una cadena ancha, por eso se declara INTEGER
-    && y se envia 0 (NULL): la respuesta entra por el buffer de error.
+    STRING, INTEGER, INTEGER, INTEGER @, INTEGER @, INTEGER @, INTEGER, INTEGER
+    && Firma C: (hConnect, szVerb, szPath, tlsVersion, isSecure, bIgnoreSslErrors,
+    && szClientCertSubject, szHeaders, szContentType, szPostData, dwPostDataLen,
+    && wSaveFilePath, ppOutErrorBuffer, pdwOutErrorLen, pStatusCode,
+    && fnCallback, pParamUser)
+    && Nota: el parametro 12 (wSaveFilePath) es wchar_t* (UTF-16). Desde DECLARE
+    && no se puede pasar una cadena ancha, por eso se declara INTEGER y se envia
+    && 0 (NULL): la respuesta entra por los parametros 13/14.
 
 * --- Funciones auxiliares de Windows (kernel32, tambien __stdcall) ---------
 DECLARE INTEGER lstrlenA IN kernel32 INTEGER
@@ -65,7 +69,7 @@ FUNCTION wqConectar(tcAgente, tcHost, tnPuerto, tcProxy)
         gnWqError = "host vacio"
         RETURN 0
     ENDIF
-    gnWqHandle = WConnect(tcAgente, STRCONV(tcHost, 9), tnPuerto, ;
+    gnWqHandle = WConnect(STRCONV(tcAgente, 9), STRCONV(tcHost, 9), tnPuerto, ;
                           IIF(EMPTY(tcProxy), "", STRCONV(tcProxy, 9)))
     gnWqOk = (gnWqHandle <> 0)
     gnWqError = IIF(gnWqOk, "", "WConnect devolvio 0")
@@ -89,6 +93,7 @@ ENDFUNC
 FUNCTION wqPtrToStr(tnPtr)
     * Convierte un char* (UTF-8 terminado en NUL) a cadena VFP.
     * Solo para respuestas de TEXTO: se detiene en el primer NUL.
+    * Tope de 16 MB: es el limite de una cadena VFP.
     LOCAL lnLen, lcDestino
     IF TYPE("tnPtr") <> "N" OR EMPTY(tnPtr) OR tnPtr <= 0
         RETURN ""
@@ -96,6 +101,9 @@ FUNCTION wqPtrToStr(tnPtr)
     lnLen = lstrlenA(tnPtr)
     IF lnLen <= 0
         RETURN ""
+    ENDIF
+    IF lnLen > 16000000
+        lnLen = 16000000      && truncar para no romper VFP
     ENDIF
     lcDestino = REPLICATE(CHR(0), lnLen)
     = RtlMoveMemory(@lcDestino, tnPtr, lnLen)

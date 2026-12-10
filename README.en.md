@@ -125,25 +125,28 @@ internally. For plain HTTP or fine-grained control, use `WRequest` with
 
 Verified by building and running the library:
 
-- **Calling convention: `__stdcall` with undecorated names.** Headers and
-  definitions declare `CORE_API <type> CORE_CALL <name>`, and `request.def`
-  exports the 19 names without decoration, so FoxPro (`DECLARE`) and .NET
-  (`DllImport`) find them as-is. The form that compiles under MSVC is:
+- **Calling convention: `__stdcall` with undecorated names.** The build applies
+  `/Gz` (stdcall by default) in the compiler options and `CORE_BUILD_DLL` so
+  that `CORE_API` means `__declspec(dllexport)`; `request.def` exports the 19
+  names without decoration. That way FoxPro (`DECLARE`) and .NET (`DllImport`)
+  find them as-is, with no aliases or decoration.
 
-  ```c
-  CORE_API BOOL CORE_CALL WConnect(...);   /* header   */
-  BOOL   CORE_CALL WConnect(...) { ... }   /* definition */
-  ```
-
-  Verified pitfalls:
-  - Do **not** use `CORE_EXPORT` as a prefix (`__declspec(dllexport) __stdcall
-    BOOL WConnect(...)`): MSVC reports **error C2059**.
-  - `CORE_CALL` must be present **in the headers and in the `.c` definitions**
-    (otherwise **C2373**).
-  - The `FnProgressCallback` typedef is **duplicated** in `core_req_file.h` and
-    `core_req_file.c`: change both if you change its convention.
-  - With an empty `EXPORTS` section the DLL would export **decorated** names
-    (`_WConnect@16`); the current `request.def` keeps them undecorated.
+  Verified pitfalls (in case this area is touched):
+  - Do **not** use `CORE_EXPORT` as a prefix (`CORE_EXPORT BOOL WConnect(...)`):
+    it expands to `__declspec(dllexport) __stdcall BOOL ...` and MSVC reports
+    **error C2059**. If written by hand, the valid order is
+    `CORE_API BOOL CORE_CALL WConnect(...)`.
+  - If `CORE_CALL` is declared by hand it must be present **in the headers and
+    in the `.c` definitions** (otherwise **C2373**). With `/Gz` no declaration
+    needs to be touched.
+  - The `FnProgressCallback` typedef is **duplicated** (`core_req_file.h` and
+    `core_req_file.c`): with `/Gz` it is already `__stdcall` in both.
+  - With an empty `EXPORTS` section in `request.def` the names would be
+    **decorated** (`_WConnect@16`); with the current list they are undecorated.
+  - With `/Gz`, whatever is **not** in the `.def` is exported decorated
+    (`_StrLeft@8`, `_FreeBufferC@4`, …): that is why `FreeBufferC` is in the
+    list — it is the function the samples use to free the memory returned by
+    the DLL.
 - **Architecture**: the DLL is 32-bit; the loading process must be x86.
 - **Encoding**: verb/path/headers/body are interpreted as **UTF-8**;
   host/agent are auto-detected (ANSI or UTF-8 are both accepted). Responses are

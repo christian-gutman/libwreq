@@ -34,32 +34,32 @@ examples/
 
 ## Building the DLL: `__stdcall` with undecorated names
 
-The repository is **already configured** that way (`CORE_API <type> CORE_CALL
-<name>` in headers and definitions, plus the 19 plain names in
-`core/request.def`), so `cmp_dll.bat` is enough. These are the rules to respect
-if that area is touched:
+The repository is **already configured** that way: `CMakeLists.txt` applies
+`/Gz` (stdcall by default) and `CORE_BUILD_DLL` (so `CORE_API` means
+`__declspec(dllexport)`), and `core/request.def` lists the 19 plain names. So
+`cmp_dll.bat` is enough. Rules to respect if that area is touched:
 
-```c
-/* core_request.h */          CORE_API BOOL CORE_CALL WConnect(...);
-/* core_request.c */          BOOL   CORE_CALL WConnect(...) { ... }
-```
-
-Facts verified by building the library:
-
-- Do **not** use `CORE_EXPORT` as a prefix: it expands to
-  `__declspec(dllexport) __stdcall BOOL WConnect(...)` and MSVC reports
-  **error C2059**. The valid order is `CORE_API <type> CORE_CALL <name>`.
-- `CORE_CALL` must be present **in the headers and in the `.c` definitions**
-  (missing in the definitions gives **C2373**).
+- Do **not** use `CORE_EXPORT` as a prefix (`CORE_EXPORT BOOL WConnect(...)`):
+  it expands to `__declspec(dllexport) __stdcall BOOL ...` and MSVC reports
+  **error C2059**.
+- If instead of `/Gz` you declare the convention by hand, the valid order is
+  `CORE_API BOOL CORE_CALL WConnect(...)`, repeated in the `.c`
+  **definitions** as well (otherwise **C2373**).
 - The callback typedef (`FnProgressCallback`) is **duplicated**, in
-  `core_req_file.h` and in `core_req_file.c`. Change **both** if you change its
-  convention.
+  `core_req_file.h` and in `core_req_file.c` (with `/Gz` it is already stdcall
+  in both, no change needed).
 - `.def` entries must match the exported names exactly, with no `_` and no
   `@n`: an empty `EXPORTS` section would produce decorated names
   (`_WConnect@16`).
-- Verified build result: the 19 `W*` functions exported **undecorated**, plus
-  `FreeBufferC` (from `libio`), which is what the samples use to free the
-  memory the DLL returns.
+- **`FreeBufferC` belongs in the `.def`** (already there): with `/Gz` the SDK
+  functions (`libio`, `libstring`, `libcrypto`) are exported decorated
+  (`_FreeBufferC@4`), and only the ones listed in the `.def` come out
+  undecorated. It is what the samples use to free the memory returned by the
+  DLL. .NET's `DllImport` finds it anyway (it probes the decorated name), but
+  FoxPro's `DECLARE` is exact and needs the undecorated name.
+- Verified with the current `.def`: 19 `W*` + `FreeBufferC` exported
+  **undecorated**, C# samples **43/43 green**, and the `DllMain` purge tested
+  with `LoadLibrary`/`FreeLibrary`.
 
 ## C# samples
 
@@ -131,19 +131,18 @@ DO libwreq_ejemplos
 |---|---|---|
 | `wqConectar(agent, host, port, proxy)` | `WConnect` | stores the global handle |
 | `wqDesconectar()` | `WDisconnect` | |
-| `wqGetJson(path, headers)` | `WRestGet` | |
-| `wqPostJson(path, body, headers)` | `WRestPost` | |
-| `wqPutJson` / `wqPatchJson` | `WRestPut` / `WRestPatch` | |
-| `wqDeleteJson(path, headers)` | `WRestDelete` | |
-| `wqOptionsJson(path, headers, params)` | `WRestOptions` | |
-| `wqFormPost(path, token, form)` | `WRestFormPost` | |
-| `wqMultipart(path, boundary, file, headers)` | `WRestMultipartPost` | |
+| `wqPedirREST(verb, path, headers, body, contentType, boundary, file)` | `WRestRequest` | GET/POST/PUT/PATCH/DELETE/OPTIONS; with `boundary`+`file` = multipart |
 | `wqBajar(verb, path, file)` | `WDownloadToFile` | ANSI path |
-| `wqRequestToFile(verb, path, ct, input, output, boundary)` | `WRequestToFile` | ANSI paths |
+| `wqRequestToFile(verb, path, contentType, input, output)` | `WRequestToFile` | ANSI paths |
 | `wqStream(verb, path, postdata)` | `WRequestToStream` | returns text; no callback |
-| `wqRequest(verb, path, headers, ct, boundary, body, file)` | `WRequest` | |
+| `wqPedir(verb, path, headers, contentType, body, file)` | `WRequest` | leaves the handle in `gnWqRequest` |
 | `wqCerrarRequest()` | `WCloseRequest` | |
 | `wqPtrToStr(pointer)` / `wqLiberar(pointer)` | — | `char*` → VFP string / `FreeBufferC` |
+
+The layer is minimalistic on purpose: **a single REST wrapper** for every verb
+(empty parameters fall back to the DLL defaults: `Accept` / `Content-Type:
+application/json`) plus dedicated functions only where the C API requires them
+(files, stream and low level). 10 functions in total, not one extra.
 
 Per-call state is exposed through the public variables `gnWqOk`, `gnWqStatus`
 (HTTP status code) and `gnWqError`.
@@ -172,8 +171,9 @@ FoxPro sample notes:
 | Truncated or corrupted FoxPro responses | binary response read with `wqPtrToStr`; use `wqBajar` |
 | LNK2019 (`RegOpenKeyExA`, `SHGetKnownFolderPath`, `CoTaskMemFree`) when building | missing link libraries (`advapi32`, `shell32`, `ole32`); see **"Binary dependencies"** in the project `README.md` for the detail of every symbol |
 | C2373 on `WConnect`, `FnProgressCallback`… | missing `CORE_CALL` in the `.c` **definitions** or in the duplicated typedef |
-| C2059 when using `CORE_EXPORT` as a prefix | use `CORE_API <type> CORE_CALL <name>` |
+| C2059 when using `CORE_EXPORT` as a prefix | don't: `/Gz` already makes everything `__stdcall`; written by hand it would be `CORE_API <type> CORE_CALL <name>` |
 | Garbage in the last line of the log | it was the self-referential `snprintf` in `DllMain`; already fixed |
+| FoxPro: *Cannot find entry point FreeBufferC* | missing from `request.def`: with `/Gz` it exports decorated (`_FreeBufferC@4`) and FoxPro's `DECLARE` is exact |
 
 ---
 
@@ -182,9 +182,9 @@ FoxPro sample notes:
 *Versión en español al inicio de este archivo.*
 
 - DLL de 32 bits con exports `__stdcall` y nombres planos: el repo ya está
-  configurado así (`CORE_API <tipo> CORE_CALL <nombre>` en cabeceras **y**
-  definiciones, y los 19 nombres planos en `core/request.def`), así que con
-  `cmp_dll.bat` alcanza. `request_stdcall.def` es una copia de referencia.
+  configurado así (`/Gz` en el `CMakeLists.txt` + `CORE_BUILD_DLL`, y los 19
+  nombres planos en `core/request.def`), así que con `cmp_dll.bat` alcanza.
+  `request_stdcall.def` es una copia de referencia.
 - .NET 8 SDK para C# (`dotnet run -c Release`), Visual FoxPro 9 para FoxPro
   (`DO libwreq_ejemplos`).
 - El ejemplo C# usa UTF-8, libera los buffers con `FreeBufferC` y cierra los

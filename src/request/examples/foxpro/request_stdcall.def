@@ -6,7 +6,9 @@
 ;  funciones: __stdcall con NOMBRES PLANOS, tal cual se exponen, para que
 ;  FoxPro (DECLARE) y .NET (DllImport) las encuentren sin alias ni decorados.
 ;
-;  Requisito en el codigo C (ya cumplido en cabeceras y en las definiciones):
+;  Requisito en el build (ya cumplido): /Gz en CMakeLists.txt (stdcall por
+;  defecto) + CORE_BUILD_DLL (para que CORE_API sea __declspec(dllexport)).
+;  Si algun dia se declara la convencion a mano, el orden valido es:
 ;
 ;      CORE_API BOOL CORE_CALL WConnect(...)     && cabecera
 ;      BOOL   CORE_CALL WConnect(...) { ... }    && definicion
@@ -36,3 +38,4 @@ EXPORTS
     WRestPost
     WRestPut
     WRestRequest
+    FreeBufferC
