@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------------------
 //  Libwreq.cs - Capa de interoperabilidad .NET (C#) para libwreq.dll
-//  Librería C (WinHTTP) - Christian Gutman / EasyFast
+//  Libreria C (WinHTTP) - Christian Gutman / EasyFast
 //
-//  Convencion de llamada: __stdcall (la DLL debe exportar CORE_CALL/__stdcall
-//  con nombres planos via request.def). Si usas una DLL compilada en __cdecl
-//  (la publicada actualmente), cambia CallingConvention.StdCall por
-//  CallingConvention.Cdecl en este archivo (una sola palabra).
+//  Declara la API completa (19 funciones + FreeBufferC). Convencion de llamada:
+//  __stdcall con nombres planos (CORE_CALL en codigo C + request.def).
+//  Si alguna vez se usa una DLL __cdecl, cambiar aqui CallingConvention.StdCall
+//  por CallingConvention.Cdecl (una sola palabra).
 //
-//  Codificacion: todas las cadenas se pasan como UTF-8 (LPUTF8Str) y las
-//  respuestas se leen como UTF-8. Los host/agente tambien aceptan ANSI.
+//  Codificacion: las cadenas se pasan como UTF-8 (LPUTF8Str) y las respuestas
+//  se leen como UTF-8. Host y agente tambien aceptan ANSI (auto-deteccion).
 // ---------------------------------------------------------------------------
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,11 +16,11 @@ using System.Text;
 namespace Ejemplos.Libwreq;
 
 /// <summary>API C de libwreq.dll (declaraciones P/Invoke).</summary>
-internal static partial class Libwreq
+internal static class Libwreq
 {
     private const string Lib = "libwreq.dll";
 
-    // ---- Tipos auxiliares -------------------------------------------------
+    // ---- Tipos --------------------------------------------------------------
 
     /// <summary>Estructura WUrl devuelta por WParseUrl (retorno por valor).</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -36,13 +36,13 @@ internal static partial class Libwreq
     /// <summary>
     /// Callback de progreso: (nTarea, nProgreso, nTotal, pParam).
     /// Debe coincidir con la convencion del typedef de C:
-    ///   typedef void (CORE_CALL *FnProgressCallback)(...)  -> StdCall
-    /// Si el typedef queda sin CORE_CALL (__cdecl), cambiar a Cdecl.
+    /// si esta declarado con CORE_CALL (__stdcall) usar StdCall; si quedo sin
+    /// CORE_CALL (__cdecl) usar Cdecl.
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate void ProgressDelegate(int nTarea, ulong nProgreso, ulong nTotal, IntPtr pParam);
 
-    // ---- Bajo nivel: core_request -----------------------------------------
+    // ---- Bajo nivel: core_request -------------------------------------------
 
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     internal static extern WUrl WParseUrl([MarshalAs(UnmanagedType.LPUTF8Str)] string szUrl);
@@ -81,7 +81,7 @@ internal static partial class Libwreq
         out IntPtr phOutRequest,
         out uint pStatusCode);
 
-    // ---- REST: core_rest ---------------------------------------------------
+    // ---- REST: core_rest ----------------------------------------------------
 
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -167,6 +167,26 @@ internal static partial class Libwreq
 
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool WRestFormPut(
+        IntPtr hConnect,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string szPath,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? szToken,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? szTextBody,
+        out IntPtr ppOutResponseBuffer,
+        out uint pStatusCode);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool WRestFormPatch(
+        IntPtr hConnect,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string szPath,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? szToken,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? szTextBody,
+        out IntPtr ppOutResponseBuffer,
+        out uint pStatusCode);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool WRestMultipartPost(
         IntPtr hConnect,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string szPath,
@@ -176,7 +196,7 @@ internal static partial class Libwreq
         out IntPtr ppOutResponseBuffer,
         out uint pStatusCode);
 
-    // ---- Archivos / stream: core_req_file ----------------------------------
+    // ---- Archivos / stream: core_req_file ------------------------------------
 
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -236,7 +256,7 @@ internal static partial class Libwreq
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     internal static extern void FreeBufferC(IntPtr buffer);
 
-    // ---- Helpers ------------------------------------------------------------
+    // ---- Helpers -------------------------------------------------------------
 
     /// <summary>Convierte un char* UTF-8 (terminado en NUL) devuelto por la DLL.</summary>
     internal static string Utf8(IntPtr p) =>

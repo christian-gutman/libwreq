@@ -4,15 +4,15 @@
 *
 *  REQUISITOS
 *    - DLL de 32 bits con exports __stdcall y nombres planos (ver README).
-*      El DECLARE de FoxPro solo soporta __stdcall: si la DLL exporta
-*      __cdecl la pila se corrompe.
+*      El DECLARE de FoxPro solo soporta __stdcall.
 *    - Copiar libwreq.dll junto al ejecutable de VFP (o en el PATH).
 *
 *  USO
 *    SET PROCEDURE TO libwreq_foxpro ADDITIVE
-*    wqConectar("mi-app/1.0", "api.midominio.com", 443, "")
-*    lcJson = wqGetJson("/recurso")
+*    = wqConectar("mi-app/1.0", "api.midominio.com", 443, "")
+*    lcJson = wqPedirREST("GET", "/recurso", "", "", "", "", "")
 *    ? gnWqStatus, lcJson
+*    = wqDesconectar()
 *
 *  CODIFICACION: las cadenas se pasan a la DLL como UTF-8 (STRCONV(...,9)).
 *  Las respuestas de texto (JSON/XML) se leen como UTF-8 con wqPtrToStr;
@@ -21,40 +21,24 @@
 
 * --- Estado global ---------------------------------------------------------
 PUBLIC gnWqHandle      && Handle de conexion (0 = sin conexion)
+PUBLIC gnWqRequest     && Handle del request de bajo nivel
 PUBLIC gnWqStatus      && Codigo HTTP de la ultima operacion
 PUBLIC gnWqOk          && .T./.F. resultado de la ultima operacion
 PUBLIC gnWqError       && Mensaje de error de la ultima operacion
 
-STORE 0    TO gnWqHandle
-STORE 0    TO gnWqStatus
+STORE 0    TO gnWqHandle, gnWqRequest, gnWqStatus
 STORE .F.  TO gnWqOk
 STORE ""   TO gnWqError
 
-* --- Declaraciones: API de libwreq.dll (nombres planos, __stdcall) ----------
+* --- Declaraciones: solo lo que usan los ejemplos (nombres planos) ---------
 DECLARE INTEGER WConnect IN libwreq.dll STRING, STRING, INTEGER, STRING
 DECLARE INTEGER WDisconnect IN libwreq.dll INTEGER @
-DECLARE INTEGER WCloseRequest IN libwreq.dll INTEGER @
 DECLARE INTEGER WRestRequest IN libwreq.dll ;
     INTEGER, STRING, STRING, STRING, STRING, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestGet IN libwreq.dll ;
-    INTEGER, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestPost IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestPut IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestPatch IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestDelete IN libwreq.dll ;
-    INTEGER, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestOptions IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestFormPost IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, INTEGER @, INTEGER @
-DECLARE INTEGER WRestMultipartPost IN libwreq.dll ;
-    INTEGER, STRING, STRING, STRING, STRING, INTEGER @, INTEGER @
 DECLARE INTEGER WRequest IN libwreq.dll ;
     INTEGER, STRING, STRING, INTEGER, INTEGER, INTEGER, STRING, STRING, ;
     STRING, STRING, STRING, STRING, INTEGER @, INTEGER @, INTEGER @
+DECLARE INTEGER WCloseRequest IN libwreq.dll INTEGER @
 DECLARE INTEGER WDownloadToFile IN libwreq.dll ;
     INTEGER, STRING, STRING, INTEGER, INTEGER, INTEGER, STRING, STRING, STRING, STRING, INTEGER @
 DECLARE INTEGER WRequestToFile IN libwreq.dll ;
@@ -65,7 +49,7 @@ DECLARE INTEGER WRequestToStream IN libwreq.dll ;
     INTEGER, INTEGER, INTEGER, INTEGER @, INTEGER, INTEGER @, INTEGER, INTEGER
     && Nota: el parametro 12 (wSaveFilePath) es wchar_t* (UTF-16) en C. Desde
     && DECLARE no se puede pasar una cadena ancha, por eso se declara INTEGER
-    && y se envia 0 (NULL). El resto (rutas ANSI) va en los CHAR* normales.
+    && y se envia 0 (NULL): la respuesta entra por el buffer de error.
 
 * --- Funciones auxiliares de Windows (kernel32, tambien __stdcall) ---------
 DECLARE INTEGER lstrlenA IN kernel32 INTEGER
@@ -119,104 +103,38 @@ FUNCTION wqPtrToStr(tnPtr)
 ENDFUNC
 
 FUNCTION wqLiberar(tnPtr)
-    IF TYPE("tnPtr") = "N" AND tnPtr > 0
+    IF TYPE("tnPtr") = "N" .AND. tnPtr > 0
         FreeBufferC(tnPtr)
     ENDIF
     RETURN .T.
 ENDFUNC
 
 * ===========================================================================
-*  REST (HTTPS: WRest* fija TLS 1.2/1.3)
+*  REST generico: un solo wrapper para todos los verbos (HTTPS, TLS 1.2/1.3)
 * ===========================================================================
-FUNCTION wqGetJson(tcRuta, tcHeaders)
+FUNCTION wqPedirREST(tcVerbo, tcRuta, tcHeaders, tcCuerpo, tcContentType, ;
+                     tcBoundary, tcArchivo)
+    * Equivale a WRestRequest: verbo GET/POST/PUT/PATCH/DELETE/OPTIONS.
+    *   tcCuerpo       body de texto (en OPTIONS va como params)
+    *   tcContentType  vacio = application/json por defecto;
+    *                  "application/x-www-form-urlencoded" para forms
+    *   tcBoundary     no vacio + tcArchivo = subida multipart
     LOCAL lnPtr, lcJson
     lnPtr = 0
     STORE 0 TO gnWqStatus
-    gnWqOk = (WRestGet(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                       @lnPtr, @gnWqStatus) <> 0)
+    gnWqOk = (WRestRequest(gnWqHandle, ;
+               STRCONV(tcVerbo, 9), STRCONV(tcRuta, 9), ;
+               STRCONV(tcHeaders, 9), STRCONV(tcContentType, 9), ;
+               STRCONV(tcBoundary, 9), STRCONV(tcCuerpo, 9), ;
+               STRCONV(tcArchivo, 9), ;
+               @lnPtr, @gnWqStatus) <> 0)
     lcJson = wqPtrToStr(lnPtr)
     wqLiberar(lnPtr)
-    gnWqError = IIF(gnWqOk, "", "GET " + tcRuta + " status " + TRANSFORM(gnWqStatus))
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqPostJson(tcRuta, tcCuerpo, tcHeaders)
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestPost(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                        STRCONV(tcCuerpo, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqPutJson(tcRuta, tcCuerpo, tcHeaders)
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestPut(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                       STRCONV(tcCuerpo, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqPatchJson(tcRuta, tcCuerpo, tcHeaders)
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestPatch(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                         STRCONV(tcCuerpo, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqDeleteJson(tcRuta, tcHeaders)
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestDelete(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                          @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqOptionsJson(tcRuta, tcHeaders, tcParams)
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestOptions(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcHeaders, 9), ;
-                           STRCONV(tcParams, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqFormPost(tcRuta, tcToken, tcForm)
-    * Body tipo application/x-www-form-urlencoded.
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestFormPost(gnWqHandle, STRCONV(tcRuta, 9), STRCONV(tcToken, 9), ;
-                            STRCONV(tcForm, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
-    RETURN lcJson
-ENDFUNC
-
-FUNCTION wqMultipart(tcRuta, tcBoundary, tcArchivo, tcHeaders)
-    * Sube un archivo como multipart/form-data (campo "file").
-    LOCAL lnPtr, lcJson
-    lnPtr = 0
-    STORE 0 TO gnWqStatus
-    gnWqOk = (WRestMultipartPost(gnWqHandle, STRCONV(tcRuta, 9), ;
-                                 STRCONV(tcHeaders, 9), STRCONV(tcBoundary, 9), ;
-                                 STRCONV(tcArchivo, 9), @lnPtr, @gnWqStatus) <> 0)
-    lcJson = wqPtrToStr(lnPtr)
-    wqLiberar(lnPtr)
+    IF NOT gnWqOk
+        gnWqError = tcVerbo + " " + tcRuta + " status " + TRANSFORM(gnWqStatus)
+    ELSE
+        gnWqError = ""
+    ENDIF
     RETURN lcJson
 ENDFUNC
 
@@ -224,32 +142,35 @@ ENDFUNC
 *  Archivos y stream (no necesitan punteros de salida)
 * ===========================================================================
 FUNCTION wqBajar(tcVerbo, tcRuta, tcArchivoSalida)
+    * Descarga directo a disco. Ruta ANSI (ASCII).
     LOCAL lnOk
     STORE 0 TO gnWqStatus
     lnOk = WDownloadToFile(gnWqHandle, STRCONV(tcVerbo, 9), STRCONV(tcRuta, 9), ;
-                           5, 1, 0, "", "", "", STRCONV(tcArchivoSalida, 9), @gnWqStatus)
+                           5, 1, 0, "", "", "", STRCONV(tcArchivoSalida, 9), ;
+                           @gnWqStatus)
     gnWqOk = (lnOk <> 0)
     gnWqError = IIF(gnWqOk, "", "WDownloadToFile status " + TRANSFORM(gnWqStatus))
     RETURN gnWqOk
 ENDFUNC
 
-FUNCTION wqRequestToFile(tcVerbo, tcRuta, tcContentType, tcEntrada, tcSalida, tcBoundary)
+FUNCTION wqRequestToFile(tcVerbo, tcRuta, tcContentType, tcEntrada, tcSalida)
+    * Sube un archivo como cuerpo y guarda la respuesta en disco.
     LOCAL lnOk
     STORE 0 TO gnWqStatus
     lnOk = WRequestToFile(gnWqHandle, STRCONV(tcVerbo, 9), STRCONV(tcRuta, 9), ;
-                          5, 1, 0, "", "", STRCONV(tcContentType, 9), ;
-                          STRCONV(tcBoundary, 9), STRCONV(tcEntrada, 9), ;
-                          STRCONV(tcSalida, 9), @gnWqStatus)
+                          5, 1, 0, "", "", STRCONV(tcContentType, 9), "", ;
+                          STRCONV(tcEntrada, 9), STRCONV(tcSalida, 9), ;
+                          @gnWqStatus)
     gnWqOk = (lnOk <> 0)
     gnWqError = IIF(gnWqOk, "", "WRequestToFile status " + TRANSFORM(gnWqStatus))
     RETURN gnWqOk
 ENDFUNC
 
 FUNCTION wqStream(tcVerbo, tcRuta, tcPostData)
-    * WRequestToStream sin callback: devuelve la respuesta como TEXTO.
+    * WRequestToStream: devuelve la respuesta como TEXTO.
     * El callback de progreso no se puede pasar desde DECLARE (se envia 0) y
-    * wSaveFilePath es wchar_t* en C, asi que tambien se envia 0 (NULL) y se
-    * lee el buffer de texto. Para descargar BINARIO a disco usar wqBajar.
+    * wSaveFilePath es wchar_t*, asi que se envia 0 (NULL) y se lee el buffer
+    * de texto. Para BINARIO a disco usar wqBajar / wqRequestToFile.
     LOCAL lnPtr, lnErr, lcTxt
     lnPtr = 0
     lnErr = 0
@@ -259,41 +180,33 @@ FUNCTION wqStream(tcVerbo, tcRuta, tcPostData)
                                LEN(tcPostData), 0, ;
                                @lnPtr, @lnErr, @gnWqStatus, 0, 0) <> 0)
     lcTxt = wqPtrToStr(lnPtr)
-    IF NOT gnWqOk
-        gnWqError = "WRequestToStream status " + TRANSFORM(gnWqStatus)
-    ELSE
-        gnWqError = ""
-    ENDIF
+    gnWqError = IIF(gnWqOk, "", "WRequestToStream status " + TRANSFORM(gnWqStatus))
     wqLiberar(lnPtr)
     RETURN lcTxt
 ENDFUNC
 
 * ===========================================================================
-*  Bajo nivel: WRequest (control total, igual que el WRest* pero manual)
+*  Bajo nivel: WRequest (control total; el request queda abierto)
 * ===========================================================================
-FUNCTION wqRequest(tcVerbo, tcRuta, tcHeaders, tcContentType, tcBoundary, ;
-                   tcCuerpo, tcArchivo)
-    * Devuelve la respuesta; deja el handle del request en gnWqRequest
-    * (cerrar con wqCerrarRequest).
-    LOCAL lnPtr, lnReq, lcResp
-    PUBLIC gnWqRequest
+FUNCTION wqPedir(tcVerbo, tcRuta, tcHeaders, tcContentType, tcCuerpo, tcArchivo)
+    * Devuelve la respuesta y deja el handle del request en gnWqRequest.
+    * Cerrar con wqCerrarRequest().
+    LOCAL lnPtr, lcJson
     lnPtr = 0
-    lnReq = 0
     STORE 0 TO gnWqStatus
     gnWqOk = (WRequest(gnWqHandle, STRCONV(tcVerbo, 9), STRCONV(tcRuta, 9), ;
                        5, 1, 0, "", STRCONV(tcHeaders, 9), ;
-                       STRCONV(tcContentType, 9), STRCONV(tcBoundary, 9), ;
+                       STRCONV(tcContentType, 9), "", ;
                        STRCONV(tcCuerpo, 9), STRCONV(tcArchivo, 9), ;
-                       @lnPtr, @lnReq, @gnWqStatus) <> 0)
-    lcResp = wqPtrToStr(lnPtr)
+                       @lnPtr, @gnWqRequest, @gnWqStatus) <> 0)
+    lcJson = wqPtrToStr(lnPtr)
     wqLiberar(lnPtr)
-    gnWqRequest = lnReq
-    RETURN lcResp
+    RETURN lcJson
 ENDFUNC
 
 FUNCTION wqCerrarRequest()
     LOCAL lnOk
-    IF TYPE("gnWqRequest") <> "N" .OR. gnWqRequest = 0
+    IF gnWqRequest = 0
         RETURN .T.          && no hay request abierto
     ENDIF
     lnOk = WCloseRequest(@gnWqRequest)

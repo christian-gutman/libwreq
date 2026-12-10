@@ -1,0 +1,15 @@
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\bin\x86\Debug\net8.0\EjemplosLibwreq.exe
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\bin\x86\Debug\net8.0\EjemplosLibwreq.deps.json
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\bin\x86\Debug\net8.0\EjemplosLibwreq.runtimeconfig.json
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\bin\x86\Debug\net8.0\EjemplosLibwreq.dll
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\bin\x86\Debug\net8.0\EjemplosLibwreq.pdb
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.AssemblyInfoInputs.cache
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.AssemblyInfo.cs
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.csproj.CoreCompileInputs.cache
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.sourcelink.json
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.dll
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\refint\EjemplosLibwreq.dll
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.pdb
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\EjemplosLibwreq.genruntimeconfig.cache
+C:\Users\Chris\Desktop\librerias\libwreq\src\request\examples\csharp\obj\x86\Debug\net8.0\ref\EjemplosLibwreq.dll

@@ -8,9 +8,13 @@
 *    - Conexion a Internet (usa jsonplaceholder.typicode.com y httpbin.org).
 *
 *  Ejecutar:  DO libwreq_ejemplos
+*
+*  Estado de cada operacion: gnWqOk (.T./.F.), gnWqStatus (codigo HTTP),
+*  gnWqError (mensaje).
 * ---------------------------------------------------------------------------
-LOCAL lcDir
-lcDir = SYS(5) + CURDIR()
+
+LOCAL lcJson, lcTmp, lcArchivo, lcAdjunto, lcEntrada, lcSalida
+LOCAL lnI, lnOkTotal, lnT0, lnSeg, laInfo[1]
 
 SET PROCEDURE TO libwreq_foxpro ADDITIVE
 
@@ -21,7 +25,6 @@ CLEAR
 ? ""
 
 * --- Carpeta de trabajo para los archivos de ejemplo -----------------------
-LOCAL lcTmp, lcArchivo, lcAdjunto, laInfo[1]
 lcTmp = Addbs(SYS(2023)) + "libwreq-ejemplos\"
 IF NOT DIRECTORY(lcTmp)
     MD (lcTmp)
@@ -43,23 +46,22 @@ ENDIF
 *  2) GET
 * ===========================================================================
 ? ""
-? "-- 2) wqGetJson (GET) ---------------------------------"
-LOCAL lcJson
-lcJson = wqGetJson("/posts/1", "Accept: application/json" + CRLF)
+? "-- 2) wqPedirREST (GET) -------------------------------"
+lcJson = wqPedirREST("GET", "/posts/1", "Accept: application/json" + CRLF, "", "", "", "")
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
-    ? "    [MAL]  status=" + TRANSFORM(gnWqStatus) + " " + gnWqError
+    ? "    [MAL]  " + gnWqError
 ENDIF
 ? "    -> " + LEFT(lcJson, 160)
 
 * ===========================================================================
-*  3) POST
+*  3) POST JSON
 * ===========================================================================
 ? ""
-? "-- 3) wqPostJson (POST) -------------------------------"
-lcJson = wqPostJson("/posts", ;
-    '{"title":"libwreq","body":"ejemplo FoxPro","userId":1}', "Accept: application/json" + CRLF)
+? "-- 3) wqPedirREST (POST con cuerpo JSON) ---------------"
+lcJson = wqPedirREST("POST", "/posts", "Accept: application/json" + CRLF, ;
+                     '{"title":"libwreq","body":"ejemplo FoxPro","userId":1}', "", "", "")
 IF gnWqOk .AND. gnWqStatus = 201
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -71,12 +73,14 @@ ENDIF
 *  4) PUT / PATCH / DELETE
 * ===========================================================================
 ? ""
-? "-- 4) wqPutJson / wqPatchJson / wqDeleteJson ----------"
-lcJson = wqPutJson("/posts/1", '{"id":1,"title":"reemplazo"}', "Accept: application/json" + CRLF)
+? "-- 4) wqPedirREST (PUT / PATCH / DELETE) ---------------"
+lcJson = wqPedirREST("PUT", "/posts/1", "Accept: application/json" + CRLF, ;
+                     '{"id":1,"title":"reemplazo"}', "", "", "")
 ? "    PUT     status=" + TRANSFORM(gnWqStatus)
-lcJson = wqPatchJson("/posts/1", '{"title":"parche"}', "Accept: application/json" + CRLF)
+lcJson = wqPedirREST("PATCH", "/posts/1", "Accept: application/json" + CRLF, ;
+                     '{"title":"parche"}', "", "", "")
 ? "    PATCH   status=" + TRANSFORM(gnWqStatus)
-lcJson = wqDeleteJson("/posts/1", "Accept: application/json" + CRLF)
+lcJson = wqPedirREST("DELETE", "/posts/1", "Accept: application/json" + CRLF, "", "", "", "")
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   DELETE status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -87,10 +91,10 @@ ENDIF
 *  5) OPTIONS  (httpbin.org)
 * ===========================================================================
 ? ""
-? "-- 5) wqOptionsJson -----------------------------------"
-wqDesconectar()
-wqConectar("libwreq-ejemplo/1.0", "httpbin.org", 443, "")
-lcJson = wqOptionsJson("/get", "Accept: application/json" + CRLF, "")
+? "-- 5) wqPedirREST (OPTIONS) ---------------------------"
+= wqDesconectar()
+= wqConectar("libwreq-ejemplo/1.0", "httpbin.org", 443, "")
+lcJson = wqPedirREST("OPTIONS", "/get", "Accept: application/json" + CRLF, "", "", "", "")
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -99,11 +103,13 @@ ENDIF
 ? "    -> " + LEFT(lcJson, 160)
 
 * ===========================================================================
-*  6) Form POST (x-www-form-urlencoded)
+*  6) Form POST (application/x-www-form-urlencoded)
 * ===========================================================================
 ? ""
-? "-- 6) wqFormPost --------------------------------------"
-lcJson = wqFormPost("/post", "", "usuario=chris&clave=secreta&recordar=1")
+? "-- 6) wqPedirREST (form urlencoded) --------------------"
+lcJson = wqPedirREST("POST", "/post", "Accept: application/json" + CRLF, ;
+                     "usuario=chris&clave=secreta&recordar=1", ;
+                     "application/x-www-form-urlencoded", "", "")
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -115,11 +121,11 @@ ENDIF
 *  7) Multipart: subir un archivo
 * ===========================================================================
 ? ""
-? "-- 7) wqMultipart (subir archivo) ---------------------"
+? "-- 7) wqPedirREST (multipart, subir archivo) -----------"
 lcAdjunto = lcTmp + "adjunto.txt"
 = STRTOFILE("Contenido de prueba desde libwreq." + CRLF + "Segunda linea." + CRLF, lcAdjunto)
-lcJson = wqMultipart("/post", "----libwreqEjemplo0001", lcAdjunto, ;
-                     "Accept: application/json" + CRLF)
+lcJson = wqPedirREST("POST", "/post", "Accept: application/json" + CRLF, ;
+                     "", "multipart/form-data", "----libwreqEjemplo0001", lcAdjunto)
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -146,10 +152,10 @@ ENDIF
 * ===========================================================================
 ? ""
 ? "-- 9) wqRequestToFile ---------------------------------"
-lcEntrada  = lcTmp + "entrada.txt"
-lcSalida   = lcTmp + "salida.json"
+lcEntrada = lcTmp + "entrada.txt"
+lcSalida  = lcTmp + "salida.json"
 = STRTOFILE("hola httpbin", lcEntrada)
-IF wqRequestToFile("POST", "/post", "text/plain; charset=utf-8", lcEntrada, lcSalida, "")
+IF wqRequestToFile("POST", "/post", "text/plain; charset=utf-8", lcEntrada, lcSalida)
     IF ADIR(laInfo, lcSalida) > 0
         ? "    [OK]   status=" + TRANSFORM(gnWqStatus) + " bytes=" + TRANSFORM(laInfo[1,2])
         ? "    -> " + LEFT(FILETOSTR(lcSalida), 160)
@@ -175,12 +181,12 @@ ENDIF
 * 11) Bajo nivel: WRequest + WCloseRequest
 * ===========================================================================
 ? ""
-? "-- 11) wqRequest / wqCerrarRequest --------------------"
-wqDesconectar()
-wqConectar("libwreq-ejemplo/1.0", "jsonplaceholder.typicode.com", 443, "")
-lcJson = wqRequest("GET", "/posts/1", "Accept: application/json" + CRLF + ;
-                   "X-Cliente: libwreq-ejemplo" + CRLF, ;
-                   "application/json", "", "", "")
+? "-- 11) wqPedir / wqCerrarRequest (bajo nivel) ---------"
+= wqDesconectar()
+= wqConectar("libwreq-ejemplo/1.0", "jsonplaceholder.typicode.com", 443, "")
+lcJson = wqPedir("GET", "/posts/1", ;
+                 "Accept: application/json" + CRLF + "X-Cliente: libwreq-ejemplo" + CRLF, ;
+                 "application/json", "", "")
 IF gnWqOk .AND. gnWqStatus = 200
     ? "    [OK]   status=" + TRANSFORM(gnWqStatus)
 ELSE
@@ -193,9 +199,8 @@ ELSE
     ? "    [MAL]  request no cerrado"
 ENDIF
 
-* --- POST con cuerpo usando el mismo WRequest ------------------------------
-lcJson = wqRequest("POST", "/posts", "Accept: application/json" + CRLF, ;
-                   "application/json", "", '{"title":"bajo nivel","userId":1}', "")
+lcJson = wqPedir("POST", "/posts", "Accept: application/json" + CRLF, ;
+                 "application/json", '{"title":"bajo nivel","userId":1}', "")
 ? "    POST   status=" + TRANSFORM(gnWqStatus)
 ? "    -> " + LEFT(lcJson, 160)
 = wqCerrarRequest()
@@ -205,30 +210,29 @@ lcJson = wqRequest("POST", "/posts", "Accept: application/json" + CRLF, ;
 * ===========================================================================
 ? ""
 ? "-- 12) Conexion persistente (mismo sitio, 1 sola conexion) --"
-LOCAL lnI, lnT0, lnSeg, lnOkTotal
 lnT0 = SECONDS()
 lnOkTotal = 0
 
-* a) Helpers REST: cada uno abre y cierra su propio request,
-*    pero todos comparten la misma conexion.
+* a) REST: cada pedido abre y cierra su propio request, pero todos comparten
+*    la misma conexion.
 FOR lnI = 1 TO 5
-    lcJson = wqGetJson("/posts/" + TRANSFORM(lnI), "Accept: application/json" + CRLF)
+    lcJson = wqPedirREST("GET", "/posts/" + TRANSFORM(lnI), ;
+                         "Accept: application/json" + CRLF, "", "", "", "")
     IF gnWqOk .AND. gnWqStatus = 200
         lnOkTotal = lnOkTotal + 1
     ENDIF
 ENDFOR
 
-lcJson = wqPostJson("/posts", ;
-    '{"title":"conexion reutilizada","userId":1}', "Accept: application/json" + CRLF)
+lcJson = wqPedirREST("POST", "/posts", "Accept: application/json" + CRLF, ;
+                     '{"title":"conexion reutilizada","userId":1}', "", "", "")
 IF gnWqOk .AND. gnWqStatus = 201
     lnOkTotal = lnOkTotal + 1
 ENDIF
 
-* b) Bajo nivel: wqRequest deja el handle abierto -> cerrar a mano
+* b) Bajo nivel: wqPedir deja el handle abierto -> cerrar a mano
 FOR lnI = 1 TO 3
-    lcJson = wqRequest("GET", "/posts/" + TRANSFORM(lnI), ;
-                       "Accept: application/json" + CRLF, ;
-                       "application/json", "", "", "")
+    lcJson = wqPedir("GET", "/posts/" + TRANSFORM(lnI), ;
+                     "Accept: application/json" + CRLF, "application/json", "", "")
     IF gnWqOk .AND. gnWqStatus = 200
         lnOkTotal = lnOkTotal + 1
     ENDIF

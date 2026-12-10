@@ -4,8 +4,8 @@
 //  Ejecuta todos los ejemplos contra servicios publicos de prueba:
 //    * jsonplaceholder.typicode.com  -> CRUD REST
 //    * httpbin.org                  -> echo, subida multipart, descarga
-//  Requiere conexion a Internet. Cada ejemplo es independiente y los fallos
-//  se informan sin abortar el resto.
+//  Requiere conexion a Internet. Cada ejemplo verifica su resultado con
+//  [OK]/[MAL]; los fallos se informan y se continua con el resto.
 // ---------------------------------------------------------------------------
 using System.Diagnostics;
 using System.Text;
@@ -17,7 +17,7 @@ internal static class Program
     private const string ApiUrl = "https://jsonplaceholder.typicode.com";
     private const string EchoUrl = "https://httpbin.org";
 
-    // Archivo temporal que se usa para los ejemplos de subida/descarga
+    // Carpeta para los archivos de los ejemplos
     private static readonly string DirTrabajo =
         Path.Combine(Path.GetTempPath(), "libwreq-ejemplos");
 
@@ -29,6 +29,18 @@ internal static class Program
         if (cond) { _ok++; Console.WriteLine($"    [OK]   {nombre}"); }
         else { _mal++; Console.WriteLine($"    [MAL]  {nombre}"); }
     }
+
+    /// <summary>Conecta al host de la URL y devuelve el handle (IntPtr.Zero si falla).</summary>
+    private static IntPtr ConectarA(string url)
+    {
+        var uri = new Uri(url);
+        var h = Libwreq.WConnect("libwreq-ejemplo/1.0", uri.Host, (ushort)uri.Port, null);
+        Check($"WConnect a {uri.Host}:{uri.Port}", h != IntPtr.Zero);
+        return h;
+    }
+
+    private static string Trunc(string s, int max) =>
+        s.Length <= max ? s : s[..max] + "...";
 
     private static int Main()
     {
@@ -63,6 +75,7 @@ internal static class Program
         Console.WriteLine("\n======================================================");
         Console.WriteLine($" Resumen: {_ok} OK / {_mal} con problemas");
         Console.WriteLine("======================================================");
+        Console.ReadKey();
         return _mal == 0 ? 0 : 1;
     }
 
@@ -76,27 +89,19 @@ internal static class Program
         Check("puerto 443", u.Port == 443);
         Check("segura (https)", u.IsSecure == 1);
         Console.WriteLine($"    -> host={Libwreq.Utf8(u.Host)} path={Libwreq.Utf8(u.Path)} puerto={u.Port}");
-        // Los char* que devuelve WParseUrl son memoria de la DLL: liberarlos.
         Libwreq.Free(u.Host);
         Libwreq.Free(u.Path);
     }
 
     // ---------------------------------------------------------------- 2
-    private static IntPtr EjemploConnect()
-    {
-        IntPtr h = Libwreq.WConnect("libwreq-ejemplo/1.0", "jsonplaceholder.typicode.com", 443, null);
-        Check("WConnect devuelve handle", h != IntPtr.Zero);
-        return h;
-    }
-
     private static void EjemploGet()
     {
         Console.WriteLine("\n-- 2) WConnect + WRestGet (HTTPS, JSON) ---------------");
-        IntPtr h = EjemploConnect();
+        IntPtr h = ConectarA(ApiUrl);
         if (h == IntPtr.Zero) return;
 
-        string headers = "Accept: application/json\r\n";
-        bool ok = Libwreq.WRestGet(h, "/posts/1", headers, out IntPtr resp, out uint status);
+        bool ok = Libwreq.WRestGet(h, "/posts/1", "Accept: application/json\r\n",
+                                   out IntPtr resp, out uint status);
         Check("WRestGet", ok && status == 200);
         string cuerpo = Libwreq.Utf8(resp);
         Check("respuesta no vacia", cuerpo.Length > 20);
@@ -111,7 +116,7 @@ internal static class Program
     private static void EjemploPostJson()
     {
         Console.WriteLine("\n-- 3) WRestPost: crear un recurso (JSON) --------------");
-        IntPtr h = EjemploConnect();
+        IntPtr h = ConectarA(ApiUrl);
         if (h == IntPtr.Zero) return;
 
         string json = "{\"title\":\"libwreq\",\"body\":\"ejemplo C#\",\"userId\":1}";
@@ -129,13 +134,13 @@ internal static class Program
     private static void EjemploPutPatchDelete()
     {
         Console.WriteLine("\n-- 4) WRestPut / WRestPatch / WRestDelete -------------");
-        IntPtr h = EjemploConnect();
+        IntPtr h = ConectarA(ApiUrl);
         if (h == IntPtr.Zero) return;
 
         bool okPut = Libwreq.WRestPut(h, "/posts/1", null,
             "{\"id\":1,\"title\":\"reemplazo\"}", out IntPtr r1, out uint s1);
         Check("WRestPut", okPut && s1 == 200);
-        Console.WriteLine($"    -> PUT status={s1} {Trunc(Libwreq.Utf8(r1), 100)}");
+        Console.WriteLine($"    -> PUT status={s1}");
         Libwreq.Free(r1);
 
         bool okPatch = Libwreq.WRestPatch(h, "/posts/1", null,
@@ -156,9 +161,8 @@ internal static class Program
     private static void EjemploOptions()
     {
         Console.WriteLine("\n-- 5) WRestOptions ------------------------------------");
-        IntPtr h = Ejw(EchoUrl);
+        IntPtr h = ConectarA(EchoUrl);
         if (h == IntPtr.Zero) return;
-        Reconnect(EchoUrl, ref h);
 
         bool ok = Libwreq.WRestOptions(h, "/get", null, null, out IntPtr resp, out uint status);
         Check("WRestOptions", ok && status == 200);
@@ -171,14 +175,14 @@ internal static class Program
     private static void EjemploFormPost()
     {
         Console.WriteLine("\n-- 6) WRestFormPost (application/x-www-form-urlencoded)");
-        IntPtr h = Ejw(EchoUrl);
-        Reconnect(EchoUrl, ref h);
+        IntPtr h = ConectarA(EchoUrl);
+        if (h == IntPtr.Zero) return;
 
         string form = "usuario=chris&clave=secreta&recordar=1";
         bool ok = Libwreq.WRestFormPost(h, "/post", null, form, out IntPtr resp, out uint status);
         Check("WRestFormPost", ok && status == 200);
         string cuerpo = Libwreq.Utf8(resp);
-        Check("el echo contiene usuario=chris", cuerpo.Contains("usuario"));
+        Check("el echo contiene usuario", cuerpo.Contains("usuario"));
         Console.WriteLine($"    -> status={status} {Trunc(cuerpo, 140)}");
         Libwreq.Free(resp);
         Libwreq.WDisconnect(ref h);
@@ -191,15 +195,16 @@ internal static class Program
         string archivo = Path.Combine(DirTrabajo, "adjunto.txt");
         File.WriteAllText(archivo, "Contenido de prueba desde libwreq.\r\nSegunda linea.\r\n");
 
-        IntPtr h = Ejw(EchoUrl);
-        Reconnect(EchoUrl, ref h);
+        IntPtr h = ConectarA(EchoUrl);
+        if (h == IntPtr.Zero) return;
 
         string boundary = "----libwreqEjemplo0001";
         bool ok = Libwreq.WRestMultipartPost(h, "/post", "Accept: application/json\r\n",
             boundary, archivo, out IntPtr resp, out uint status);
         Check("WRestMultipartPost", ok && status == 200);
         string cuerpo = Libwreq.Utf8(resp);
-        Check("el eco del servidor trae el archivo", cuerpo.Contains("\"files\"") && cuerpo.Contains("Contenido"));
+        Check("el eco del servidor trae el archivo",
+              cuerpo.Contains("\"files\"") && cuerpo.Contains("Contenido"));
         Console.WriteLine($"    -> archivo={archivo}");
         Console.WriteLine($"    -> status={status} {Trunc(cuerpo, 140)}");
         Libwreq.Free(resp);
@@ -212,14 +217,15 @@ internal static class Program
         Console.WriteLine("\n-- 8) WDownloadToFile: descargar a disco --------------");
         string destino = Path.Combine(DirTrabajo, "descarga.bin");
 
-        IntPtr h = Ejw(EchoUrl);
-        Reconnect(EchoUrl, ref h);
+        IntPtr h = ConectarA(EchoUrl);
+        if (h == IntPtr.Zero) return;
 
         bool ok = Libwreq.WDownloadToFile(h, "GET", "/bytes/2048", 5, true, false, null,
             null, null, destino, out uint status);
         long bytes = File.Exists(destino) ? new FileInfo(destino).Length : -1;
         Check("WDownloadToFile", ok && bytes == 2048);
-        Console.WriteLine($"    -> status={status} bytes={bytes} en {destino}");
+        Console.WriteLine($"    -> status={status} bytes={bytes}");
+        Console.WriteLine($"    -> {destino}");
         Libwreq.WDisconnect(ref h);
     }
 
@@ -231,15 +237,15 @@ internal static class Program
         string salida = Path.Combine(DirTrabajo, "salida.json");
         File.WriteAllText(entrada, "hola httpbin");
 
-        IntPtr h = Ejw(EchoUrl);
-        Reconnect(EchoUrl, ref h);
+        IntPtr h = ConectarA(EchoUrl);
+        if (h == IntPtr.Zero) return;
 
         bool ok = Libwreq.WRequestToFile(h, "POST", "/post", 5, true, false, null,
             "Accept: application/json\r\n", "text/plain; charset=utf-8", null,
             entrada, salida, out uint status);
         Check("WRequestToFile", ok && status == 200 && File.Exists(salida));
         if (File.Exists(salida))
-            Console.WriteLine($"    -> status={status} respuesta={Trunc(File.ReadAllText(salida), 120)}");
+            Console.WriteLine($"    -> status={status} {Trunc(File.ReadAllText(salida), 120)}");
         else
             Console.WriteLine($"    -> status={status} (sin archivo de respuesta)");
         Libwreq.WDisconnect(ref h);
@@ -251,8 +257,8 @@ internal static class Program
         Console.WriteLine("\n-- 10) WRequestToStream: descarga con progreso ---------");
         string destino = Path.Combine(DirTrabajo, "stream.bin");
 
-        IntPtr h = Ejw(EchoUrl);
-        Reconnect(EchoUrl, ref h);
+        IntPtr h = ConectarA(EchoUrl);
+        if (h == IntPtr.Zero) return;
 
         // El callback debe mantenerse vivo durante la llamada.
         Libwreq.ProgressDelegate progreso = (tarea, actual, total, _) =>
@@ -267,7 +273,7 @@ internal static class Program
         long bytes = File.Exists(destino) ? new FileInfo(destino).Length : -1;
         Check("WRequestToStream", ok && bytes == 8192);
         Console.WriteLine($"    -> status={status} bytes={bytes}");
-        if (errBuf != IntPtr.Zero) Libwreq.Free(errBuf);
+        Libwreq.Free(errBuf);
         Libwreq.WDisconnect(ref h);
     }
 
@@ -275,7 +281,7 @@ internal static class Program
     private static void EjemploBajoNivel()
     {
         Console.WriteLine("\n-- 11) WRequest/WCloseRequest: control total ----------");
-        IntPtr h = EjemploConnect();
+        IntPtr h = ConectarA(ApiUrl);
         if (h == IntPtr.Zero) return;
 
         string headers = "Accept: application/json\r\nX-Cliente: libwreq-ejemplo\r\n";
@@ -284,20 +290,20 @@ internal static class Program
             out IntPtr resp, out IntPtr hRequest, out uint status);
         Check("WRequest", ok && status == 200);
         Console.WriteLine($"    -> status={status} {Trunc(Libwreq.Utf8(resp), 120)}");
-        Libwreq.Free(resp);
 
         // WRequest deja el handle del request abierto: hay que cerrarlo.
         Check("WCloseRequest", Libwreq.WCloseRequest(ref hRequest));
+        Libwreq.Free(resp);
 
-        // Con cuerpo texto se usa el mismo WRequest (p.e. POST)
+        // El mismo WRequest con cuerpo (POST)
         ok = Libwreq.WRequest(h, "POST", "/posts", 5, true, false, null,
             "Accept: application/json\r\n", "application/json", null,
             "{\"title\":\"bajo nivel\",\"userId\":1}", null,
             out resp, out hRequest, out status);
         Check("WRequest con cuerpo", ok && status == 201);
         Console.WriteLine($"    -> POST status={status} {Trunc(Libwreq.Utf8(resp), 120)}");
-        Libwreq.Free(resp);
         Libwreq.WCloseRequest(ref hRequest);
+        Libwreq.Free(resp);
 
         Libwreq.WDisconnect(ref h);
     }
@@ -308,7 +314,7 @@ internal static class Program
         Console.WriteLine("\n-- 12) Conexion persistente: varios pedidos al mismo sitio -");
         Console.WriteLine("    (un solo WConnect para todos los pedidos: la conexion se reutiliza)");
 
-        IntPtr h = EjemploConnect();
+        IntPtr h = ConectarA(ApiUrl);
         if (h == IntPtr.Zero) return;
 
         var reloj = Stopwatch.StartNew();
@@ -350,25 +356,5 @@ internal static class Program
                           "con un solo WConnect/WDisconnect");
         Console.WriteLine("    (la DLL mantiene viva la sesion: heartbeat OPTIONS cada 180 s");
         Console.WriteLine("     y reconexion automatica si el socket se cae)");
-    }
-
-    // ------------------------------------------------------------ utilidades
-    private static string Trunc(string s, int max) =>
-        s.Length <= max ? s : s[..max] + "...";
-
-    private static string Host(string url) => new Uri(url).Host;
-
-    // Conecta al host indicado (utilidad para no repetir)
-    private static IntPtr Ejw(string url)
-    {
-        var uri = new Uri(url);
-        var h = Libwreq.WConnect("libwreq-ejemplo/1.0", uri.Host, (ushort)uri.Port, null);
-        Check($"WConnect a {uri.Host}:{uri.Port}", h != IntPtr.Zero);
-        return h;
-    }
-
-    private static void Reconnect(string url, ref IntPtr h)
-    {
-        if (h == IntPtr.Zero) h = Ejw(url);
     }
 }
