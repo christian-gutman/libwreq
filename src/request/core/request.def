@@ -1,3 +1,22 @@
 LIBRARY "libwreq.dll"
 EXPORTS
+    WCloseRequest
+    WConnect
+    WDisconnect
+    WDownloadToFile
+    WParseUrl
+    WRequest
+    WRequestToFile
+    WRequestToStream
+    WRestDelete
+    WRestFormPatch
+    WRestFormPost
+    WRestFormPut
+    WRestGet
+    WRestMultipartPost
+    WRestOptions
+    WRestPatch
+    WRestPost
+    WRestPut
+    WRestRequest
     

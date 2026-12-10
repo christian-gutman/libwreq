@@ -308,7 +308,7 @@ BOOL  WRequestToFile(
     return bDownloadSuccess;
 }
  
-typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
+//typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
 
 BOOL  WRequestToStream(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,

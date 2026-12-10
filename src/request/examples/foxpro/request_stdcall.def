@@ -1,0 +1,38 @@
+; ---------------------------------------------------------------------------
+;  request_stdcall.def  --  COPIA DE REFERENCIA
+;
+;  Este contenido ya esta aplicado en src/request/core/request.def (no hay que
+;  copiar nada). Se deja aqui como documentacion de como deben exportarse las
+;  funciones: __stdcall con NOMBRES PLANOS, tal cual se exponen, para que
+;  FoxPro (DECLARE) y .NET (DllImport) las encuentren sin alias ni decorados.
+;
+;  Requisito en el codigo C (ya cumplido en cabeceras y en las definiciones):
+;
+;      CORE_API BOOL CORE_CALL WConnect(...)     && cabecera
+;      BOOL   CORE_CALL WConnect(...) { ... }    && definicion
+;
+;  NO usar "CORE_EXPORT" como prefijo: expande a
+;  "__declspec(dllexport) __stdcall BOOL ..." y MSVC da error C2059.
+;  Los nombres van SIN decorar (ni _ ni @n).
+; ---------------------------------------------------------------------------
+LIBRARY "libwreq.dll"
+EXPORTS
+    WCloseRequest
+    WConnect
+    WDisconnect
+    WDownloadToFile
+    WParseUrl
+    WRequest
+    WRequestToFile
+    WRequestToStream
+    WRestDelete
+    WRestFormPatch
+    WRestFormPost
+    WRestFormPut
+    WRestGet
+    WRestMultipartPost
+    WRestOptions
+    WRestPatch
+    WRestPost
+    WRestPut
+    WRestRequest

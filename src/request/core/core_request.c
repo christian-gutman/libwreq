@@ -3,40 +3,47 @@
 BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
 
     UNREFERENCED_PARAMETER(hinstDLL);
-    UNREFERENCED_PARAMETER(lpvReserved);
 
     if (fdwReason == DLL_PROCESS_DETACH) {
-        
+
+        // Si el proceso esta terminando (ExitProcess), no hacer nada: el SO
+        // reclama los handles y el CRT ya puede estar desmantelado.
+        if (lpvReserved != NULL) {
+            return TRUE;
+        }
+
         if (InterlockedCompareExchange(&g_lock_initialized, 2, 1) == 1) {
-            
+
+            // el ultimo error del thread no tiene relacion con el purge
+            SetLastError(ERROR_SUCCESS);
             HandleToStrLog(NULL, true, "[DLL_PROCESS_DETACH] - WDisconnect - Purge Automatic Handles");
 
             EnterCriticalSection(&g_registry_lock);
-            
+
             int auto_cleaned_count = 0;
             for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++) {
                 if (g_active_connections[i] != NULL) {
                     HINTERNET hToClean = g_active_connections[i];
-                    
+
                     BOOL bClean = WDisconnect(&hToClean);
                     if (bClean) {
                         auto_cleaned_count++;
                     }
                 }
             }
-            
+
             LeaveCriticalSection(&g_registry_lock);
-            
+
             DeleteCriticalSection(&g_registry_lock);
-            
-            const char *msg = "[AUTO-CLEAN SUCCESS] - Clean Ram & Handle - %d ";
-            char buff[100];  
-            int wbuff = snprintf(buff, sizeof(buff), "%s%d", buff, auto_cleaned_count);
-            HandleToStrLog(NULL, true,buff);
+
+            char buff[128];
+            snprintf(buff, sizeof(buff), "[AUTO-CLEAN SUCCESS] - Clean Ram & Handle - %d", auto_cleaned_count);
+            SetLastError(ERROR_SUCCESS);
+            HandleToStrLog(NULL, true, buff);
 
         }
     }
-    
+
     return TRUE;
 }
 

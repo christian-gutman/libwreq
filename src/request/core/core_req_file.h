@@ -22,8 +22,12 @@ CORE_API BOOL  WRequestToFile(
     const char *szInputFilePath, const char *szOutputFilePath, DWORD *pStatusCode);
 
    
-typedef void (*FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
- 
+typedef void (CORE_CALL *FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
+
+//typedef void (CORE_CALL *FnProgressCallback)(int nTarea, ULONGLONG nProgreso, ULONGLONG nTotal, void *pParam);
+//CORE_API BOOL CORE_CALL WGetProgress(HINTERNET hHandle, DWORD *pnTarea, DWORD *pnProgreso, DWORD *pnTotal);
+
+
 CORE_API BOOL  WRequestToStream(
     HINTERNET hConnect, const char *szVerb, const char *szPath, int tlsVersion,
     BOOL isSecure, BOOL bIgnoreSslErrors, const char *szClientCertSubject,

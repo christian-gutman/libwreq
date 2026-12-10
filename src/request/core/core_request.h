@@ -1,7 +1,5 @@
 #ifndef CORE_REQUEST_H
 #define CORE_REQUEST_H
- 
-
 
 #include "core.h"
 #include "core_io.h"
@@ -18,7 +16,7 @@ extern "C"
 #include <winhttp.h>
 #include <stdio.h>
 #include <stdbool.h>
- 
+
 #pragma comment(lib, "winhttp.lib")
 
 #define MAX_GLOBAL_CONNECTIONS 1024
@@ -39,8 +37,8 @@ extern "C"
 
     static void RegisterHandleForAutoCleanup(HINTERNET h)
     {
-        InitRegistryLockIfNeeded(); 
-        
+        InitRegistryLockIfNeeded();
+
         EnterCriticalSection(&g_registry_lock);
         for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
         {
@@ -70,25 +68,6 @@ extern "C"
         LeaveCriticalSection(&g_registry_lock);
     }
 
-    static void WGlobalCleanup(void)
-    {
-        if (InterlockedCompareExchange(&g_lock_initialized, 2, 1) == 1)
-        {
-            EnterCriticalSection(&g_registry_lock);
-            for (int i = 0; i < MAX_GLOBAL_CONNECTIONS; i++)
-            {
-                if (g_active_connections[i] != NULL)
-                {
-                   // HINTERNET hToClean = g_active_connections[i];
-                    //WDisconnect(&hToClean);
-                    WDisconnect(&g_active_connections[i]);
-                }
-            }
-            LeaveCriticalSection(&g_registry_lock);
-            DeleteCriticalSection(&g_registry_lock);
-        }
-    }
-
     static void UpdateHandleInAutoCleanup(HINTERNET hOld, HINTERNET hNew)
     {
         InitRegistryLockIfNeeded();
@@ -98,7 +77,7 @@ extern "C"
         {
             if (g_active_connections[i] == hOld)
             {
-                g_active_connections[i] = hNew; 
+                g_active_connections[i] = hNew;
                 break;
             }
         }
@@ -225,7 +204,7 @@ extern "C"
             return NULL;
 
         DWORD dwSize = 0;
-  
+
         wchar_t *wHeaderParam = (szHeaderName && szHeaderName[0] != '\0') ? StrAutoToUnicode(szHeaderName, -1, NULL) : NULL;
         DWORD dwQueryFlags = wHeaderParam ? WINHTTP_QUERY_CUSTOM : WINHTTP_QUERY_RAW_HEADERS_CRLF;
 
@@ -252,7 +231,7 @@ extern "C"
         }
         return NULL;
     }
-  
+
     static __forceinline void GetMimeTypeFromExtension(const char *szFileName, char *szOutMime, DWORD dwOutSize)
     {
         strcpy_s(szOutMime, dwOutSize, "application/octet-stream");
@@ -289,30 +268,27 @@ extern "C"
         BOOL isValid;
     } WUrl;
 
-    CORE_API WUrl  WParseUrl(const char *szUrl);
+    CORE_API WUrl WParseUrl(const char *szUrl);
 
-    CORE_API HINTERNET  WConnect(
+    CORE_API HINTERNET WConnect(
         const char *wAgent,
         const char *wHost,
         INTERNET_PORT port,
         const char *wProxyUrl);
 
+    //  CORE_API BOOL  WDisconnect(HINTERNET *phHandle);
 
-  //  CORE_API BOOL  WDisconnect(HINTERNET *phHandle);
-
-    
-    CORE_API BOOL  WRequest(
+    CORE_API BOOL WRequest(
         HINTERNET hConnect, const char *wVerb, const char *wPath, int tlsVersion, BOOL isSecure,
         BOOL bIgnoreSslErrors, const char *wClientCertSubject,
         const char *headers, const char *contentType, const char *boundary,
         const char *textBody, const char *filePath,
         char **ppOutResponseBuffer, HINTERNET *phOutRequest, DWORD *pStatusCode);
 
-    CORE_API BOOL  WCloseRequest(HINTERNET *pHandleRequest);
+    CORE_API BOOL WCloseRequest(HINTERNET *pHandleRequest);
 
 #ifdef __cplusplus
 }
 #endif
 
 #endif // CORE_REQUEST_H
-

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+
+    <!-- La DLL se compila en Win32 (x86): el proceso DEBE ser de 32 bits. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <Platforms>x86</Platforms>
+
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Ejemplos.Libwreq</RootNamespace>
+    <AssemblyName>EjemplosLibwreq</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- libwreq.dll debe estar junto al ejecutable (bin/.../net8.0/). -->
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\bin\x32-AMD64\Release\libwreq.dll"
+          Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\bin\x32-AMD64\Release\libwreq.dll')"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
